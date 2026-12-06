@@ -1,0 +1,7 @@
+/vendor/
+*.exe
+*.test
+*.out
+synthetic_metrics.jsonl
+docs/evidence/*.png
+!docs/evidence/.gitkeep
