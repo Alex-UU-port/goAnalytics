@@ -5,3 +5,7 @@
 synthetic_metrics.jsonl
 docs/evidence/*.png
 !docs/evidence/.gitkeep
+
+bin/
+.env
+*.log
