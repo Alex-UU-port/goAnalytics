@@ -1,0 +1,88 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: analytics
+  namespace: default
+  labels:
+    app: analytics
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: analytics
+  template:
+    metadata:
+      labels:
+        app: analytics
+    spec:
+      initContainers:
+        - name: wait-for-redis
+          image: redis:7-alpine
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - |
+              until redis-cli -h redis -p 6379 ping | grep -q PONG; do
+                echo "waiting for redis..."
+                sleep 2
+              done
+              echo "redis is ready"
+          resources:
+            requests:
+              cpu: "10m"
+              memory: "16Mi"
+            limits:
+              cpu: "100m"
+              memory: "64Mi"
+      containers:
+        - name: analytics
+          image: go-analytics:local
+          imagePullPolicy: Never
+          args:
+            - "-addr=:8080"
+            - "-window=$(WINDOW)"
+            - "-threshold=$(THRESHOLD)"
+            - "-workers=$(WORKERS)"
+            - "-queue=$(QUEUE_SIZE)"
+            - "-redis-addr=$(REDIS_ADDR)"
+            - "-redis-key=$(REDIS_KEY)"
+            - "-redis-ttl=$(REDIS_TTL)"
+          envFrom:
+            - configMapRef:
+                name: analytics-config
+          ports:
+            - name: http
+              containerPort: 8080
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "64Mi"
+            limits:
+              cpu: "1000m"
+              memory: "256Mi"
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: analytics
+  namespace: default
+spec:
+  selector:
+    app: analytics
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
