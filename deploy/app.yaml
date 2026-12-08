@@ -79,6 +79,8 @@ kind: Service
 metadata:
   name: analytics
   namespace: default
+  labels:
+    app: analytics
 spec:
   selector:
     app: analytics

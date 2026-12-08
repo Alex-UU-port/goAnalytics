@@ -1,0 +1,61 @@
+# Урезанные ресурсы для 4GB Minikube
+prometheus:
+  prometheusSpec:
+    retention: 6h
+    serviceMonitorSelectorNilUsesHelmValues: false
+    serviceMonitorNamespaceSelector:
+      matchLabels:
+        monitoring: enabled
+    serviceDiscoveryRole: EndpointSlice 
+    resources:
+      requests:
+        cpu: "100m"
+        memory: "256Mi"
+      limits:
+        cpu: "500m"
+        memory: "512Mi"
+  service:
+    type: ClusterIP
+
+grafana:
+  adminPassword: "admin"
+  resources:
+    requests:
+      cpu: "50m"
+      memory: "128Mi"
+    limits:
+      cpu: "200m"
+      memory: "256Mi"
+  service:
+    type: ClusterIP
+
+alertmanager:
+  alertmanagerSpec:
+    resources:
+      requests:
+        cpu: "20m"
+        memory: "32Mi"
+      limits:
+        cpu: "100m"
+        memory: "64Mi"
+
+prometheusOperator:
+  resources:
+    requests:
+      cpu: "50m"
+      memory: "64Mi"
+    limits:
+      cpu: "200m"
+      memory: "128Mi"
+
+kubeStateMetrics:
+  resources:
+    requests:
+      cpu: "20m"
+      memory: "32Mi"
+
+nodeExporter:
+  resources:
+    requests:
+      cpu: "20m"
+      memory: "32Mi"

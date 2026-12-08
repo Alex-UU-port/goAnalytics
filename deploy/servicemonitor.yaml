@@ -1,0 +1,16 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: analytics-monitor
+  namespace: default
+  labels:
+    release: kube-prom
+spec:
+  serviceDiscoveryRole: EndpointSlice   # <-- ЯВНО указать
+  selector:
+    matchLabels:
+      app: analytics
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
