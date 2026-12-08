@@ -11,31 +11,13 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
+
 	"github.com/Alex-UU-port/goAnalytics/internal/analytics"
 	"github.com/Alex-UU-port/goAnalytics/internal/api"
 	"github.com/Alex-UU-port/goAnalytics/internal/cache"
+	"github.com/Alex-UU-port/goAnalytics/internal/metrics"
 )
-
-// simpleCollector — временный коллектор: логирует аномалии и пишет события в Redis.
-type simpleCollector struct {
-	anomalies uint64
-	cache     *cache.Client
-}
-
-func (c *simpleCollector) OnResult(r analytics.Result) {
-	if r.Anomaly {
-		c.anomalies++
-		log.Printf("ANOMALY rps=%.2f z=%.2f ts=%d",
-			r.Event.RPS, r.ZScore, r.Event.Timestamp)
-	}
-	if c.cache != nil {
-		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
-		defer cancel()
-		if err := c.cache.SaveEvent(ctx, r.Event); err != nil {
-			log.Printf("cache save error: %v", err)
-		}
-	}
-}
 
 func main() {
 	var (
@@ -52,9 +34,11 @@ func main() {
 
 	analyzer := analytics.NewAnalyzer(*window, *threshold)
 	pool := analytics.NewPool(analyzer, *workers, *queueSize)
-	collector := &simpleCollector{}
 
-	// Redis опционален: если не подключились — работаем без кэша.
+	registry := prometheus.NewRegistry()
+	collector := metrics.NewCollector(registry)
+
+	var cacheClient *cache.Client
 	if *redisAddr != "" {
 		c := cache.NewClient(*redisAddr, "", 0, *redisKey, int64(*window), *redisTTL)
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
@@ -63,23 +47,36 @@ func main() {
 			_ = c.Close()
 		} else {
 			log.Printf("redis connected: %s (key=%s ttl=%s)", *redisAddr, *redisKey, *redisTTL)
-			collector.cache = c
+			cacheClient = c
 			defer func() { _ = c.Close() }()
 		}
 		cancel()
 	}
 
+	// Читаем результаты: обновляем Prometheus, пишем в Redis.
 	go func() {
 		for r := range pool.Results() {
-			collector.OnResult(r)
+			collector.OnResult(r, r.DoneAt.Sub(r.StartedAt))
+			collector.UpdateSnapshot(analyzer.Snapshot())
+			if r.Anomaly {
+				log.Printf("ANOMALY rps=%.2f z=%.2f ts=%d", r.Event.RPS, r.ZScore, r.Event.Timestamp)
+			}
+			if cacheClient != nil {
+				ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+				if err := cacheClient.SaveEvent(ctx, r.Event); err != nil {
+					log.Printf("cache save error: %v", err)
+				}
+				cancel()
+			}
 		}
 	}()
 
-	h := api.NewHandler(pool, analyzer, collector, collector.cache)
+	h := api.NewHandler(pool, analyzer, cacheClient)
 	mux := http.NewServeMux()
-	mux.HandleFunc("/metrics", h.PostMetrics)
-	mux.HandleFunc("/analyze", h.GetAnalyze)
-	mux.HandleFunc("/healthz", h.GetHealthz)
+	mux.HandleFunc("/ingest", api.Middleware(collector, "/ingest", h.PostIngest))
+	mux.HandleFunc("/analyze", api.Middleware(collector, "/analyze", h.GetAnalyze))
+	mux.HandleFunc("/healthz", api.Middleware(collector, "/healthz", h.GetHealthz))
+	mux.Handle("/metrics", metrics.Handler(registry))
 
 	srv := &http.Server{
 		Addr:              *addr,

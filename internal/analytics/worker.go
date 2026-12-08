@@ -3,31 +3,36 @@ package analytics
 import (
 	"context"
 	"sync"
+	"time"
 
 	"github.com/Alex-UU-port/goAnalytics/internal/model"
 )
 
-// Result — результат обработки одного события воркером.
 type Result struct {
-	Event   model.Event
-	ZScore  float64
-	Anomaly bool
+	Event     model.Event
+	ZScore    float64
+	Anomaly   bool
+	StartedAt time.Time
+	DoneAt    time.Time
 }
 
-// Pool — пул воркеров, читающих события из канала и прогоняющих их через Analyzer.
+type queuedEvent struct {
+	event     model.Event
+	startedAt time.Time
+}
+
 type Pool struct {
 	analyzer  *Analyzer
-	in        chan model.Event
+	in        chan queuedEvent
 	out       chan Result
 	wg        sync.WaitGroup
 	closeOnce sync.Once
 }
 
-// NewPool создаёт пул из workers воркеров с буфером канала входа queueSize.
 func NewPool(analyzer *Analyzer, workers, queueSize int) *Pool {
 	p := &Pool{
 		analyzer: analyzer,
-		in:       make(chan model.Event, queueSize),
+		in:       make(chan queuedEvent, queueSize),
 		out:      make(chan Result, queueSize),
 	}
 	p.wg.Add(workers)
@@ -39,32 +44,34 @@ func NewPool(analyzer *Analyzer, workers, queueSize int) *Pool {
 
 func (p *Pool) worker() {
 	defer p.wg.Done()
-	for e := range p.in {
-		z, an := p.analyzer.Push(e)
-		p.out <- Result{Event: e, ZScore: z, Anomaly: an}
+	for qe := range p.in {
+		z, an := p.analyzer.Push(qe.event)
+		p.out <- Result{
+			Event:     qe.event,
+			ZScore:    z,
+			Anomaly:   an,
+			StartedAt: qe.startedAt,
+			DoneAt:    time.Now(),
+		}
 	}
 }
 
-// Submit отправляет событие в пул. Возвращает false, если пул закрыт или ctx отменён.
 func (p *Pool) Submit(ctx context.Context, e model.Event) bool {
 	if err := ctx.Err(); err != nil {
 		return false
 	}
 	select {
-	case p.in <- e:
+	case p.in <- queuedEvent{event: e, startedAt: time.Now()}:
 		return true
 	case <-ctx.Done():
 		return false
 	}
 }
 
-// Results возвращает канал результатов. Закрывается после Close.
 func (p *Pool) Results() <-chan Result {
 	return p.out
 }
 
-// Close закрывает входной канал и ждёт завершения воркеров,
-// затем закрывает канал результатов. Идемпотентен.
 func (p *Pool) Close() {
 	p.closeOnce.Do(func() {
 		close(p.in)
