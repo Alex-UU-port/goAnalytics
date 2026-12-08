@@ -8,11 +8,11 @@ import (
 	"time"
 
 	"github.com/Alex-UU-port/goAnalytics/internal/analytics"
+	"github.com/Alex-UU-port/goAnalytics/internal/cache"
 	"github.com/Alex-UU-port/goAnalytics/internal/model"
 )
 
 // Collector — куда уходят результаты анализа.
-// Пока это простой счётчик; на шаге 7 заменим на Prometheus-коллектор.
 type Collector interface {
 	OnResult(r analytics.Result)
 }
@@ -22,20 +22,21 @@ type Handler struct {
 	pool      *analytics.Pool
 	analyzer  *analytics.Analyzer
 	collector Collector
+	cache     *cache.Client // может быть nil — тогда кэш отключён
 	startedAt time.Time
 	totalIn   atomic.Uint64
 }
 
-func NewHandler(pool *analytics.Pool, analyzer *analytics.Analyzer, c Collector) *Handler {
+func NewHandler(pool *analytics.Pool, analyzer *analytics.Analyzer, c Collector, ch *cache.Client) *Handler {
 	return &Handler{
 		pool:      pool,
 		analyzer:  analyzer,
 		collector: c,
+		cache:     ch,
 		startedAt: time.Now(),
 	}
 }
 
-// PostMetrics принимает одно событие в JSON.
 func (h *Handler) PostMetrics(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -64,23 +65,53 @@ func (h *Handler) PostMetrics(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(`{"status":"accepted"}`))
 }
 
-// GetAnalyze возвращает снапшот текущего окна.
 func (h *Handler) GetAnalyze(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
 	s := h.analyzer.Snapshot()
+
+	// Fallback: окно пустое (после рестарта пода) — пробуем Redis.
+	if s.WindowSize == 0 && h.cache != nil {
+		ctx, cancel := context.WithTimeout(r.Context(), 200*time.Millisecond)
+		defer cancel()
+		if recent, err := h.cache.Recent(ctx, 50); err == nil && len(recent) > 0 {
+			// Redis хранит новые в начале — для аналитики переворачиваем.
+			for i, j := 0, len(recent)-1; i < j; i, j = i+1, j-1 {
+				recent[i], recent[j] = recent[j], recent[i]
+			}
+			s.WindowSize = len(recent)
+			s.RollingAvgRPS = analytics.Mean(recent)
+			s.StdDevRPS = analytics.StdDev(recent)
+			last := recent[len(recent)-1]
+			s.LastRPS = last.RPS
+			s.LastZScore = analytics.ZScore(last.RPS, recent[:len(recent)-1])
+			s.LastAnomaly = analytics.IsAnomaly(last.RPS, recent[:len(recent)-1], analytics.AnomalyThreshold)
+		}
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(s)
 }
 
-// GetHealthz — liveness/readiness.
 func (h *Handler) GetHealthz(w http.ResponseWriter, r *http.Request) {
+	status := "ok"
+	cacheOK := false
+	if h.cache != nil {
+		ctx, cancel := context.WithTimeout(r.Context(), 100*time.Millisecond)
+		defer cancel()
+		if err := h.cache.Ping(ctx); err == nil {
+			cacheOK = true
+		} else {
+			status = "degraded"
+		}
+	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"status":       "ok",
+		"status":       status,
 		"uptime_sec":   int64(time.Since(h.startedAt).Seconds()),
 		"events_total": h.totalIn.Load(),
+		"cache_ok":     cacheOK,
 	})
 }

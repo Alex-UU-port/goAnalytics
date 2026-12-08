@@ -13,16 +13,27 @@ import (
 
 	"github.com/Alex-UU-port/goAnalytics/internal/analytics"
 	"github.com/Alex-UU-port/goAnalytics/internal/api"
-	//"github.com/Alex-UU-port/goAnalytics/internal/model"
+	"github.com/Alex-UU-port/goAnalytics/internal/cache"
 )
 
-// simpleCollector — временный коллектор: считает аномалии и логирует их.
-// Заменим на Prometheus.
-type simpleCollector struct{ anomalies uint64 }
+// simpleCollector — временный коллектор: логирует аномалии и пишет события в Redis.
+type simpleCollector struct {
+	anomalies uint64
+	cache     *cache.Client
+}
 
 func (c *simpleCollector) OnResult(r analytics.Result) {
 	if r.Anomaly {
 		c.anomalies++
+		log.Printf("ANOMALY rps=%.2f z=%.2f ts=%d",
+			r.Event.RPS, r.ZScore, r.Event.Timestamp)
+	}
+	if c.cache != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+		defer cancel()
+		if err := c.cache.SaveEvent(ctx, r.Event); err != nil {
+			log.Printf("cache save error: %v", err)
+		}
 	}
 }
 
@@ -33,6 +44,9 @@ func main() {
 		threshold = flag.Float64("threshold", 2.0, "z-score anomaly threshold")
 		workers   = flag.Int("workers", 4, "worker pool size")
 		queueSize = flag.Int("queue", 1024, "input channel buffer size")
+		redisAddr = flag.String("redis-addr", "localhost:6379", "Redis address (empty = disable cache)")
+		redisKey  = flag.String("redis-key", "events:recent", "Redis list key")
+		redisTTL  = flag.Duration("redis-ttl", 10*time.Minute, "Redis key TTL")
 	)
 	flag.Parse()
 
@@ -40,22 +54,32 @@ func main() {
 	pool := analytics.NewPool(analyzer, *workers, *queueSize)
 	collector := &simpleCollector{}
 
-	// Читаем результаты пула и передаём коллектору.
+	// Redis опционален: если не подключились — работаем без кэша.
+	if *redisAddr != "" {
+		c := cache.NewClient(*redisAddr, "", 0, *redisKey, int64(*window), *redisTTL)
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		if err := c.Ping(ctx); err != nil {
+			log.Printf("redis unavailable (%s): %v — работаем без кэша", *redisAddr, err)
+			_ = c.Close()
+		} else {
+			log.Printf("redis connected: %s (key=%s ttl=%s)", *redisAddr, *redisKey, *redisTTL)
+			collector.cache = c
+			defer func() { _ = c.Close() }()
+		}
+		cancel()
+	}
+
 	go func() {
 		for r := range pool.Results() {
 			collector.OnResult(r)
-			if r.Anomaly {
-				log.Printf("ANOMALY rps=%.2f z=%.2f ts=%d",
-					r.Event.RPS, r.ZScore, r.Event.Timestamp)
-			}
 		}
 	}()
 
-	h := api.NewHandler(pool, analyzer, collector)
+	h := api.NewHandler(pool, analyzer, collector, collector.cache)
 	mux := http.NewServeMux()
-	mux.HandleFunc("/metrics", h.PostMetrics) // POST — приём событий
-	mux.HandleFunc("/analyze", h.GetAnalyze)  // GET — снапшот окна
-	mux.HandleFunc("/healthz", h.GetHealthz)  // GET — статус
+	mux.HandleFunc("/metrics", h.PostMetrics)
+	mux.HandleFunc("/analyze", h.GetAnalyze)
+	mux.HandleFunc("/healthz", h.GetHealthz)
 
 	srv := &http.Server{
 		Addr:              *addr,
@@ -74,7 +98,6 @@ func main() {
 		}
 	}()
 
-	// Graceful shutdown по SIGINT/SIGTERM.
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM)
 	<-stop
