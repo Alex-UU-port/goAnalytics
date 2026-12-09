@@ -6,6 +6,7 @@ import (
 	"flag"
 	"log"
 	"net/http"
+	_ "net/http/pprof" // регистрирует /debug/pprof/* на DefaultServeMux
 	"os"
 	"os/signal"
 	"syscall"
@@ -68,6 +69,15 @@ func main() {
 				}
 				cancel()
 			}
+		}
+	}()
+
+	// pprof-сервер на отдельном порту (6060), чтобы не мешать основному.
+	// Профили доступны на /debug/pprof/ (CPU, heap, goroutine, block, mutex).
+	go func() {
+		log.Println("pprof listening on :6060")
+		if err := http.ListenAndServe(":6060", nil); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Printf("pprof server error: %v", err)
 		}
 	}()
 
