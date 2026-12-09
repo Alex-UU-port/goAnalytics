@@ -61,7 +61,7 @@
       "gridPos": {"h": 8, "w": 6, "x": 0, "y": 8},
       "id": 3,
       "options": {"colorMode": "value", "graphMode": "area", "justifyMode": "auto", "orientation": "auto", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "textMode": "auto"},
-      "targets": [{"expr": "iot_anomaly_rate", "legendFormat": "anomaly rate", "refId": "A"}],
+      "targets": [{"expr": "avg(iot_anomaly_rate)", "legendFormat": "anomaly rate (avg)", "refId": "A"}],
       "title": "Anomaly rate (share)",
       "type": "stat"
     },
@@ -99,8 +99,8 @@
       "id": 5,
       "options": {"legend": {"displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"]}, "tooltip": {"mode": "multi"}},
       "targets": [
-        {"expr": "kube_deployment_status_replicas{namespace=\"default\",deployment=\"analytics\"}", "legendFormat": "replicas", "refId": "A"},
-        {"expr": "kube_deployment_spec_replicas{namespace=\"default\",deployment=\"analytics\"}", "legendFormat": "desired replicas", "refId": "B"}
+        {"expr": "count(up{job=\"analytics\"})", "legendFormat": "pods (up)", "refId": "A"},
+        {"expr": "count(up{job=\"analytics\"} == 0)", "legendFormat": "pods down", "refId": "B"}
       ],
       "title": "HPA replicas",
       "type": "timeseries"

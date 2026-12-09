@@ -6,7 +6,7 @@ import (
 	"github.com/Alex-UU-port/goAnalytics/internal/model"
 )
 
-// AnomalyThreshold — порог z-score из задания (2σ).
+// AnomalyThreshold — порог z-score из задания (2σ)
 const AnomalyThreshold = 2.0
 
 // ZScore возвращает z-score значения value относительно выборки events
