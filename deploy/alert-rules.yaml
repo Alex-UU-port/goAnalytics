@@ -1,0 +1,32 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: analytics-alerts
+  namespace: monitoring
+  labels:
+    release: kube-prom
+spec:
+  groups:
+    - name: analytics.rules
+      interval: 30s
+      rules:
+        - alert: HighAnomalyRate
+          # По ТЗ: "> 5 аномалий/мин". rate(...[1m]) возвращает аномалий/сек,
+          # поэтому порог 5/60 = 0.0833 аномалий/сек.
+          expr: sum(rate(iot_anomalies_total[1m])) > (5.0 / 60.0)
+          for: 15s
+          labels:
+            severity: warning
+            service: analytics
+          annotations:
+            summary: "Высокий уровень аномалий в analytics (> 5/мин)"
+            description: "За последнюю минуту {{ $value | printf \"%.3f\" }} аномалий/сек (> 5/мин = 0.083/сек) в течение 1 минуты."
+        - alert: AnalyticsDown
+          expr: up{job="analytics"} == 0
+          for: 2m
+          labels:
+            severity: critical
+            service: analytics
+          annotations:
+            summary: "analytics target недоступен"
+            description: "Prometheus не может скрейпить {{ $labels.instance }} более 2 минут."

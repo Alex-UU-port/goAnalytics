@@ -6,7 +6,7 @@ prometheus:
     serviceMonitorNamespaceSelector:
       matchLabels:
         monitoring: enabled
-    serviceDiscoveryRole: EndpointSlice 
+    serviceDiscoveryRole: EndpointSlice
     resources:
       requests:
         cpu: "100m"
