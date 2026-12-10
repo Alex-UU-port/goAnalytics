@@ -1,0 +1,12 @@
+NAME                            READY   STATUS    RESTARTS      AGE
+pod/analytics-fd7d847c7-5bhbv   1/1     Running   1 (11m ago)   21h
+pod/analytics-fd7d847c7-fntgz   1/1     Running   1 (11m ago)   21h
+pod/redis-65c854dc9d-4sh2p      1/1     Running   2 (11m ago)   2d3h
+
+NAME                 TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)    AGE
+service/analytics    ClusterIP   10.104.45.225   <none>        80/TCP     2d3h
+service/kubernetes   ClusterIP   10.96.0.1       <none>        443/TCP    2d3h
+service/redis        ClusterIP   10.105.7.104    <none>        6379/TCP   2d3h
+
+NAME                                                REFERENCE              TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+horizontalpodautoscaler.autoscaling/analytics-hpa   Deployment/analytics   cpu: 0%/70%   2         5         2          2d2h

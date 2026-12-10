@@ -1,0 +1,14 @@
+== generating 10000 events -> /tmp/synthetic_metrics.jsonl
+2026/12/10 19:43:56 generated 10000 events (548 anomalies, rate=0.055) -> /tmp/synthetic_metrics.jsonl
+
+== evaluating (window=50, threshold=2.0)
+2026/12/10 19:43:56 events=10000 window=50 threshold=2.0
+2026/12/10 19:43:56 TP=546 FP=80 FN=0 TN=9324
+2026/12/10 19:43:56 precision=0.8722 recall=1.0000 f1=0.9317 accuracy=0.9920 fp_rate=0.0085
+{"Total":10000,"TP":546,"FP":80,"FN":0,"TN":9324,"Precision":0.8722044728434505,"Recall":1,"F1":0.931740614334471,"FPRate":0.008507018290089324,"Accuracy":0.9919597989949749}
+
+== evaluating with stricter threshold (3.0)
+2026/12/10 19:43:56 events=10000 window=50 threshold=3.0
+2026/12/10 19:43:56 TP=424 FP=4 FN=122 TN=9400
+2026/12/10 19:43:56 precision=0.9907 recall=0.7766 f1=0.8706 accuracy=0.9873 fp_rate=0.0004
+{"Total":10000,"TP":424,"FP":4,"FN":122,"TN":9400,"Precision":0.9906542056074766,"Recall":0.7765567765567766,"F1":0.8706365503080082,"FPRate":0.0004253509145044662,"Accuracy":0.9873366834170855}

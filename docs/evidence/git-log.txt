@@ -1,0 +1,17 @@
+2c6e777 pprof, анализ CPU под нагрузкой, проверка redis
+fc6068d pprof, анализ CPU под нагрузкой, проверка redis
+eff03cd шаг 13: исправлен z-score при нулевой дисперсии, алерт срабатывает
+aae6059 prometheus stack, servicemonitor и дашборд grafana
+e60a12e prometheus stack, servicemonitor и лейбл app на Service
+1b0d147 hpa на cpu, масштабирование 2->4 под нагрузкой
+019e8d1 k8s-манифесты, initContainer для ожидания redis
+16446fd dockerfile и запуск контейнера с redis
+d0b4bc1 Синтетический генератор и оценка точности
+a29121c prometheus-метрики и http-middleware
+9e67615 redis-кэш с graceful degradation
+5792505 http-сервер и хендлеры
+f5a8381 Пул воркеров на горутинах и каналах
+760a6d9 Rolling average и детектор аномалий
+7e9ae0b Кольцевой буфер событий
+be7e9b6 go-модуль и структура проекта
+b2fd33e init commit

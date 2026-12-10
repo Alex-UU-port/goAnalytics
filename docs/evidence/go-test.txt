@@ -1,0 +1,38 @@
+?   	github.com/Alex-UU-port/goAnalytics/cmd/server	[no test files]
+?   	github.com/Alex-UU-port/goAnalytics/cmd/synthgen	[no test files]
+=== RUN   TestAnalyzerPushAndSnapshot
+    analyzer_test.go:18: спайк на однородном окне: anomaly=true (ожидаемо false)
+--- PASS: TestAnalyzerPushAndSnapshot (0.00s)
+=== RUN   TestAnalyzerSnapshot
+--- PASS: TestAnalyzerSnapshot (0.00s)
+=== RUN   TestRingPushAndLen
+--- PASS: TestRingPushAndLen (0.00s)
+=== RUN   TestRingValuesEmpty
+--- PASS: TestRingValuesEmpty (0.00s)
+=== RUN   TestRingPanicOnZeroSize
+--- PASS: TestRingPanicOnZeroSize (0.00s)
+=== RUN   TestMean
+--- PASS: TestMean (0.00s)
+=== RUN   TestStdDev
+--- PASS: TestStdDev (0.00s)
+=== RUN   TestPoolProcessesAllEvents
+--- PASS: TestPoolProcessesAllEvents (0.02s)
+=== RUN   TestPoolSubmitRespectsContext
+--- PASS: TestPoolSubmitRespectsContext (0.00s)
+=== RUN   TestPoolDoubleClose
+--- PASS: TestPoolDoubleClose (0.00s)
+=== RUN   TestZScoreBasic
+--- PASS: TestZScoreBasic (0.00s)
+=== RUN   TestZScoreZeroStdDev
+--- PASS: TestZScoreZeroStdDev (0.00s)
+PASS
+ok  	github.com/Alex-UU-port/goAnalytics/internal/analytics	(cached)
+?   	github.com/Alex-UU-port/goAnalytics/internal/api	[no test files]
+=== RUN   TestSaveAndRecent
+redis: 2026/12/10 19:42:17 pool.go:914: redis: connection pool: failed to dial after 5 attempts: dial tcp 127.0.0.1:6379: connect: connection refused
+    redis_test.go:27: Redis недоступен (localhost:6379): dial tcp 127.0.0.1:6379: connect: connection refused
+--- SKIP: TestSaveAndRecent (0.41s)
+PASS
+ok  	github.com/Alex-UU-port/goAnalytics/internal/cache	(cached)
+?   	github.com/Alex-UU-port/goAnalytics/internal/metrics	[no test files]
+?   	github.com/Alex-UU-port/goAnalytics/internal/model	[no test files]
